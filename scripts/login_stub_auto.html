@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Альфа — вход (AUTO DEMO)</title>
+<style>body{font-family:sans-serif;background:#1a1a1a;color:#eee;
+ display:flex;align-items:center;justify-content:center;height:100vh}</style></head>
+<body>
+ <div><h2>Вход в Альфа-Инвестиции (авто-демо)</h2>
+ <p id="state">Выполняется вход…</p></div>
+ <script>
+   // Имитация: пользователь «вошёл» через 2 секунды.
+   setTimeout(function () {
+     localStorage.setItem('alfa_token', 'demo-token-after-login');
+     document.getElementById('state').textContent = '✅ Вход выполнен';
+     var m = document.createElement('div');
+     m.setAttribute('data-test', 'portfolio-total');
+     m.style.display = 'none';
+     document.body.appendChild(m);
+   }, 2000);
+ </script>
+</body>
+</html>

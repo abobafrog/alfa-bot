@@ -1,0 +1,96 @@
+name: ai-portfolio-monitor
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-app}
+    ports: ["5433:5432"]   # хост:контейнер (5433 — чтобы не конфликтовать с локальным PG)
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Одноразовый прогон миграций перед стартом бота/воркера
+  migrate:
+    build: { context: ., dockerfile: services/bot/Dockerfile }
+    command: ["alembic", "upgrade", "head"]
+    env_file: .env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  bot:
+    build: { context: ., dockerfile: services/bot/Dockerfile }
+    env_file: .env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Браузерный сервис: Playwright + Xvfb + x11vnc + noVNC. ВСЕ X11-зависимости здесь.
+  gateway:
+    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    env_file: .env
+    # noVNC-порты окон входа (по числу слотов MAX_LIVE_SESSIONS).
+    # Пользователь открывает окно входа на host:6080..6082.
+    ports: ["6080-6082:6080-6082"]
+    shm_size: "1gb"                 # Chromium: больше /dev/shm
+    volumes:
+      - ./captures:/app/captures    # ВРЕМЕННО: съёмка страницы портфеля (CAPTURE_PORTFOLIO)
+      - tunnel:/shared              # лог cloudflared — отсюда gateway берёт публичный URL
+      - profile:/app/profile        # постоянный профиль браузера (ключ подписи переживает фетчи)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., dockerfile: services/worker/Dockerfile }
+    env_file: .env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      gateway: { condition: service_started }
+    restart: unless-stopped
+
+  beat:
+    build: { context: ., dockerfile: services/worker/Dockerfile }
+    command: ["celery", "-A", "shared.queue:celery_app", "beat", "-l", "info"]
+    env_file: .env
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Публичный доступ к окну входа из интернета (без регистрации и домена).
+  # Быстрый туннель Cloudflare на noVNC-порт gateway. Адрес https://*.trycloudflare.com
+  # пишется в /shared/cloudflared.log — оттуда gateway его читает.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: >
+      tunnel --no-autoupdate --loglevel info
+      --logfile /shared/cloudflared.log
+      --url http://gateway:6080
+    volumes:
+      - tunnel:/shared
+    depends_on: [gateway]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  tunnel:
+  profile:

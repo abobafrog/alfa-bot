@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Альфа — вход (DEMO)</title>
+<style>
+ body{font-family:sans-serif;background:#1a1a1a;color:#eee;display:flex;
+      align-items:center;justify-content:center;height:100vh;margin:0}
+ .card{background:#262626;padding:32px;border-radius:12px;width:320px}
+ input{width:100%;padding:10px;margin:6px 0;border-radius:6px;border:1px solid #444;
+       background:#1a1a1a;color:#eee;box-sizing:border-box}
+ button{width:100%;padding:12px;margin-top:10px;border:0;border-radius:6px;
+        background:#ef3124;color:#fff;font-size:16px;cursor:pointer}
+ .ok{color:#3ddc84;font-weight:bold;margin-top:16px}
+</style></head>
+<body>
+ <div class="card">
+   <h2>Вход в Альфа-Инвестиции</h2>
+   <p style="font-size:13px;color:#999">DEMO-страница для проверки live-view.</p>
+   <input id="login" placeholder="Логин">
+   <input id="password" type="password" placeholder="Пароль">
+   <button id="do-login">Войти</button>
+   <div id="after"></div>
+ </div>
+ <script>
+   document.getElementById('do-login').addEventListener('click', function () {
+     // имитируем успешный вход: появляется маркер портфеля
+     localStorage.setItem('alfa_token', 'demo-token-after-login');
+     var d = document.getElementById('after');
+     d.className = 'ok';
+     d.textContent = '✅ Вход выполнен';
+     var marker = document.createElement('div');
+     marker.setAttribute('data-test', 'portfolio-total');
+     marker.style.display = 'none';
+     document.body.appendChild(marker);
+   });
+ </script>
+</body>
+</html>
